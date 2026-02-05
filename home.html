@@ -1,0 +1,1791 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>📅 ToDo Календарь с приоритетами</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --bg-soft: #1e293b;
+            --bg-softer: #020617;
+            --accent: #38bdf8;
+            --accent-soft: rgba(56,189,248,0.2);
+            --text: #e5e7eb;
+            --muted: #9ca3af;
+            --danger: #f97373;
+            --success: #4ade80;
+            --border: #1f2937;
+
+            /* Категории */
+            --cat-study: #22c55e;
+            --cat-work: #3b82f6;
+            --cat-life: #eab308;
+
+            /* Приоритеты */
+            --prio-very-high: #ef4444;
+            --prio-high: #f97316;
+            --prio-medium: #22c55e;
+            --prio-low: #6b7280;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, #1e293b, #020617 55%);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .app {
+            width: 100%;
+            max-width: 1200px;
+            background: linear-gradient(145deg, rgba(15,23,42,0.98), rgba(17,24,39,0.98));
+            border-radius: 24px;
+            border: 1px solid rgba(148,163,184,0.25);
+            box-shadow:
+                0 30px 80px rgba(15,23,42,0.9),
+                0 0 0 1px rgba(15,23,42,0.8),
+                0 0 60px rgba(56,189,248,0.25);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            padding: 18px 22px;
+            border-bottom: 1px solid rgba(148,163,184,0.25);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            background: radial-gradient(circle at top left, rgba(56,189,248,0.12), transparent 55%);
+        }
+
+        .title-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 0.03em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h1 span.logo {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border-radius: 999px;
+            background: radial-gradient(circle, #38bdf8, #0ea5e9 55%, #0f172a);
+            color: #0b1120;
+            font-size: 16px;
+            box-shadow: 0 0 0 2px rgba(15,23,42,0.8), 0 0 25px rgba(56,189,248,0.7);
+        }
+
+        .subtitle {
+            margin: 0;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .user-panel {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-name {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .btn {
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.3);
+            background: rgba(15,23,42,0.9);
+            color: var(--text);
+            font-size: 12px;
+            padding: 7px 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.18s ease-out;
+        }
+
+        .btn.primary {
+            background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+            border-color: transparent;
+            color: #0b1120;
+            font-weight: 600;
+        }
+
+        .btn.danger {
+            border-color: rgba(248,113,113,0.4);
+            color: #fecaca;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 20px rgba(15,23,42,0.7);
+            border-color: rgba(148,163,184,0.8);
+        }
+
+        .btn.primary:hover {
+            box-shadow: 0 12px 30px rgba(56,189,248,0.6);
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2.4fr);
+            gap: 16px;
+            padding: 16px;
+        }
+
+        @media (max-width: 900px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .user-panel {
+                align-self: stretch;
+                justify-content: space-between;
+            }
+        }
+
+        /* КАЛЕНДАРЬ */
+
+        .calendar-card {
+            background: radial-gradient(circle at top left, rgba(56,189,248,0.10), rgba(15,23,42,0.97));
+            border-radius: 18px;
+            border: 1px solid rgba(148,163,184,0.25);
+            padding: 14px 14px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .calendar-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .month-label {
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .month-sub {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .calendar-nav {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .icon-btn {
+            border-radius: 999px;
+            border: 1px solid rgba(148,163,184,0.35);
+            background: rgba(15,23,42,0.9);
+            width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 14px;
+            transition: all 0.18s ease-out;
+        }
+
+        .icon-btn:hover {
+            border-color: rgba(148,163,184,0.8);
+            background: rgba(15,23,42,1);
+            transform: translateY(-1px);
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 6px;
+            font-size: 11px;
+        }
+
+        .weekday {
+            text-align: center;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .day {
+            position: relative;
+            height: 58px;
+            border-radius: 10px;
+            border: 1px solid rgba(31,41,55,0.9);
+            background: radial-gradient(circle at top, rgba(15,23,42,0.95), rgba(15,23,42,0.98));
+            cursor: pointer;
+            padding: 4px 6px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: all 0.16s ease-out;
+        }
+
+        .day:hover {
+            border-color: rgba(148,163,184,0.7);
+            box-shadow: 0 10px 20px rgba(15,23,42,0.85);
+            transform: translateY(-1px);
+        }
+
+        .day-number {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .day-today .day-number {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .day-other-month {
+            opacity: 0.35;
+        }
+
+        .day-selected {
+            border-color: rgba(56,189,248,0.9);
+            box-shadow: 0 0 0 1px rgba(56,189,248,0.5), 0 10px 30px rgba(56,189,248,0.5);
+        }
+
+        .task-dots {
+            display: flex;
+            gap: 2px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .task-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: var(--accent);
+        }
+
+        .task-dot.study {
+            background: var(--cat-study);
+        }
+
+        .task-dot.work {
+            background: var(--cat-work);
+        }
+
+        .task-dot.life {
+            background: var(--cat-life);
+        }
+
+        .task-dot.more {
+            background: transparent;
+            border: 1px dashed rgba(148,163,184,0.7);
+        }
+
+        /* ПРАВАЯ КОЛОНКА */
+
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .tasks-card {
+            background: radial-gradient(circle at top right, rgba(56,189,248,0.08), rgba(15,23,42,0.98));
+            border-radius: 18px;
+            border: 1px solid rgba(148,163,184,0.25);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .card-sub {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .filters-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        select, input[type="text"], input[type="password"], input[type="datetime-local"], input[type="date"], input[type="time"] {
+            border-radius: 999px;
+            border: 1px solid rgba(31,41,55,0.9);
+            background: rgba(15,23,42,0.95);
+            color: var(--text);
+            padding: 6px 10px;
+            font-size: 12px;
+            outline: none;
+            min-width: 0;
+        }
+
+        select:focus,
+        input:focus {
+            border-color: rgba(56,189,248,0.8);
+            box-shadow: 0 0 0 1px rgba(56,189,248,0.6);
+        }
+
+        .tasks-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 260px;
+            overflow: auto;
+            padding-right: 4px;
+        }
+
+        .task-item {
+            border-radius: 12px;
+            border: 1px solid rgba(31,41,55,0.95);
+            background: linear-gradient(135deg, rgba(15,23,42,0.95), rgba(15,23,42,0.98));
+            padding: 8px 9px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            column-gap: 8px;
+            row-gap: 4px;
+            font-size: 12px;
+            position: relative;
+        }
+
+        .task-left {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .task-cat-pill {
+            border-radius: 999px;
+            padding: 2px 7px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.09em;
+            border: 1px solid rgba(148,163,184,0.45);
+        }
+
+        .cat-study {
+            border-color: rgba(34,197,94,0.8);
+            color: #bbf7d0;
+            background: rgba(22,163,74,0.16);
+        }
+
+        .cat-work {
+            border-color: rgba(59,130,246,0.8);
+            color: #bfdbfe;
+            background: rgba(37,99,235,0.2);
+        }
+
+        .cat-life {
+            border-color: rgba(234,179,8,0.8);
+            color: #fef9c3;
+            background: rgba(202,138,4,0.2);
+        }
+
+        .prio-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+        }
+
+        .prio-very-high {
+            background: var(--prio-very-high);
+        }
+
+        .prio-high {
+            background: var(--prio-high);
+        }
+
+        .prio-medium {
+            background: var(--prio-medium);
+        }
+
+        .prio-low {
+            background: var(--prio-low);
+        }
+
+        .task-main {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .task-title-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .task-title {
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .task-time {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .task-meta-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .task-prio-label {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 4px;
+        }
+
+        .tag-pill {
+            border-radius: 999px;
+            padding: 1px 6px;
+            font-size: 10px;
+            border: 1px solid rgba(148,163,184,0.4);
+            color: var(--muted);
+        }
+
+        .tag-done {
+            border-color: rgba(74,222,128,0.7);
+            color: #bbf7d0;
+        }
+
+        .tag-progress {
+            border-color: rgba(56,189,248,0.7);
+            color: #bae6fd;
+        }
+
+        .icon-btn.small {
+            width: 22px;
+            height: 22px;
+            font-size: 12px;
+        }
+
+        /* СТАТИСТИКА И УВЕДОМЛЕНИЯ */
+
+        .stats-card {
+            background: radial-gradient(circle at bottom right, rgba(56,189,248,0.08), rgba(15,23,42,0.98));
+            border-radius: 18px;
+            border: 1px solid rgba(148,163,184,0.25);
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 8px;
+            font-size: 11px;
+        }
+
+        @media (max-width: 800px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        .stat-card {
+            border-radius: 14px;
+            padding: 6px 7px;
+            background: linear-gradient(135deg, rgba(15,23,42,0.96), rgba(15,23,42,0.99));
+            border: 1px solid rgba(31,41,55,0.95);
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .stat-value {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            border-radius: 999px;
+            padding: 2px 8px;
+            background: rgba(15,23,42,0.9);
+            border: 1px solid rgba(148,163,184,0.35);
+            font-size: 10px;
+            color: var(--muted);
+        }
+
+        .notif-list {
+            max-height: 110px;
+            overflow: auto;
+            padding-right: 4px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .notif-item {
+            font-size: 11px;
+            color: var(--muted);
+            border-radius: 10px;
+            border: 1px solid rgba(31,41,55,0.95);
+            background: rgba(15,23,42,0.98);
+            padding: 4px 6px;
+        }
+
+        .notif-item.urgent {
+            border-color: rgba(248,113,113,0.7);
+            color: #fecaca;
+        }
+
+        /* МОДАЛЬНЫЕ ОКНА */
+
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15,23,42,0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 30;
+            backdrop-filter: blur(10px);
+        }
+
+        .modal-backdrop.active {
+            display: flex;
+        }
+
+        .modal {
+            width: 100%;
+            max-width: 420px;
+            background: radial-gradient(circle at top, rgba(56,189,248,0.12), rgba(15,23,42,0.98));
+            border-radius: 20px;
+            border: 1px solid rgba(148,163,184,0.5);
+            box-shadow:
+                0 25px 70px rgba(15,23,42,0.95),
+                0 0 0 1px rgba(15,23,42,0.9),
+                0 0 40px rgba(56,189,248,0.35);
+            padding: 16px 16px 14px;
+            position: relative;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .modal-body {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .modal-footer {
+            margin-top: 12px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .close-x {
+            cursor: pointer;
+            font-size: 16px;
+            color: var(--muted);
+        }
+
+        .form-row {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            font-size: 12px;
+        }
+
+        label {
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        textarea {
+            border-radius: 12px;
+            border: 1px solid rgba(31,41,55,0.9);
+            background: rgba(15,23,42,0.95);
+            color: var(--text);
+            padding: 7px 10px;
+            font-size: 12px;
+            resize: vertical;
+            min-height: 50px;
+            max-height: 150px;
+        }
+
+        textarea:focus {
+            border-color: rgba(56,189,248,0.8);
+            box-shadow: 0 0 0 1px rgba(56,189,248,0.6);
+            outline: none;
+        }
+
+        .inline-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        .inline-row > * {
+            flex: 1;
+        }
+
+        .error-text {
+            font-size: 11px;
+            color: #fecaca;
+        }
+
+        /* ФОРМА ЛОГИНА */
+
+        .auth-card {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at top, #1e293b, #020617);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 40;
+        }
+
+        .auth-inner {
+            width: 100%;
+            max-width: 380px;
+            background: radial-gradient(circle at top, rgba(56,189,248,0.18), rgba(15,23,42,0.99));
+            border-radius: 20px;
+            border: 1px solid rgba(148,163,184,0.55);
+            padding: 18px 16px 16px;
+            box-shadow:
+                0 28px 80px rgba(15,23,42,0.95),
+                0 0 0 1px rgba(15,23,42,0.9),
+                0 0 40px rgba(56,189,248,0.35);
+        }
+
+        .auth-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .auth-title h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .auth-text {
+            font-size: 12px;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        .auth-toggle {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        .auth-toggle button {
+            border: none;
+            background: none;
+            color: var(--accent);
+            cursor: pointer;
+            font-size: inherit;
+            padding: 0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen" class="auth-card">
+    <div class="auth-inner">
+        <div class="auth-title">
+            <span class="logo" style="display:inline-flex;width:26px;height:26px;border-radius:999px;align-items:center;justify-content:center;background:radial-gradient(circle,#38bdf8,#0ea5e9 55%,#0f172a);color:#0b1120;font-size:16px;box-shadow:0 0 0 2px rgba(15,23,42,0.8),0 0 25px rgba(56,189,248,0.7);">📅</span>
+            <h2>ToDo Календарь</h2>
+        </div>
+        <p class="auth-text" id="auth-mode-text">Войдите в свой аккаунт или создайте новый, чтобы сохранить задачи.</p>
+
+        <div class="form-row">
+            <label for="auth-username">Имя пользователя</label>
+            <input type="text" id="auth-username" placeholder="Например: student123">
+        </div>
+        <div class="form-row">
+            <label for="auth-password">Пароль</label>
+            <input type="password" id="auth-password" placeholder="Минимум 4 символа">
+        </div>
+        <p id="auth-error" class="error-text"></p>
+
+        <div class="modal-footer" style="margin-top: 10px;">
+            <button class="btn" id="switch-auth-mode">Регистрация</button>
+            <button class="btn primary" id="auth-submit">Войти</button>
+        </div>
+
+        <p class="auth-toggle">
+            Создавая аккаунт, вы соглашаетесь на хранение задач в localStorage браузера на этом устройстве.
+        </p>
+    </div>
+</div>
+
+<div class="app" id="app-root" style="opacity:0;pointer-events:none;">
+    <header>
+        <div class="title-block">
+            <h1>
+                <span class="logo">📅</span>
+                ToDo Календарь
+            </h1>
+            <p class="subtitle">Управление задачами с приоритетами, категориями и умными уведомлениями</p>
+        </div>
+        <div class="user-panel">
+            <span class="user-name" id="user-label">Гость</span>
+            <button class="btn" id="logout-btn">Выйти</button>
+            <button class="btn primary" id="add-task-btn">+ Добавить задачу</button>
+        </div>
+    </header>
+
+    <div class="content">
+        <!-- Левая колонка: календарь -->
+        <div class="calendar-card">
+            <div class="calendar-header">
+                <div>
+                    <div class="month-label" id="month-label"></div>
+                    <div class="month-sub" id="month-sub"></div>
+                </div>
+                <div class="calendar-nav">
+                    <button class="icon-btn" id="prev-month">◄</button>
+                    <button class="icon-btn" id="today-btn">Сегодня</button>
+                    <button class="icon-btn" id="next-month">►</button>
+                </div>
+            </div>
+            <div class="calendar-grid" id="calendar-weekdays"></div>
+            <div class="calendar-grid" id="calendar-days"></div>
+        </div>
+
+        <!-- Правая колонка: задачи + статистика + уведомления -->
+        <div class="right-column">
+
+            <div class="tasks-card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Задачи на <span id="tasks-date-label"></span></div>
+                        <div class="card-sub">Можно добавить несколько задач на один день, отсортировать и отфильтровать список.</div>
+                    </div>
+                    <button class="btn" id="open-filters-btn">Фильтры</button>
+                </div>
+
+                <div id="filters-panel" class="filters-row" style="margin-top: 2px;">
+                    <select id="filter-category">
+                        <option value="all">Все категории</option>
+                        <option value="study">Учеба</option>
+                        <option value="work">Работа</option>
+                        <option value="life">Личная жизнь</option>
+                    </select>
+                    <select id="filter-priority">
+                        <option value="all">Все приоритеты</option>
+                        <option value="very-high">Очень важно</option>
+                        <option value="high">Важно</option>
+                        <option value="medium">Средне</option>
+                        <option value="low">Не особо важно</option>
+                    </select>
+                    <select id="sort-tasks">
+                        <option value="time">Сначала по времени</option>
+                        <option value="priority">Сначала по важности</option>
+                        <option value="status">Сначала невыполненные</option>
+                    </select>
+                </div>
+
+                <div class="tasks-list" id="tasks-list">
+                    <!-- Задачи будут рендериться JS -->
+                </div>
+            </div>
+
+            <div class="stats-card">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">Статистика</div>
+                        <div class="card-sub">Обзор задач и активных напоминаний</div>
+                    </div>
+                    <div class="badge">
+                        🔔 Уведомления:
+                        <span id="notif-status-text">запрос не отправлен</span>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-label">Всего задач</div>
+                        <div class="stat-value" id="stat-total">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Выполнено</div>
+                        <div class="stat-value" id="stat-done">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">В процессе</div>
+                        <div class="stat-value" id="stat-progress">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Дней с задачами</div>
+                        <div class="stat-value" id="stat-days">0</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 6px; display:flex; justify-content:space-between; align-items:center;">
+                    <div class="card-title" style="font-size:13px;">Ближайшие напоминания</div>
+                    <button class="btn" id="ask-notif-permission" style="font-size:10px;padding:3px 8px;">Разрешить системные уведомления</button>
+                </div>
+                <div class="notif-list" id="notif-list">
+                    <!-- Локальные уведомления (очередь) -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Модалка задачи -->
+<div class="modal-backdrop" id="task-modal-backdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <div>
+                <div class="modal-title" id="task-modal-title">Новая задача</div>
+                <div class="card-sub" id="task-modal-date"></div>
+            </div>
+            <span class="close-x" id="close-task-modal">✕</span>
+        </div>
+        <div class="modal-body">
+            <div class="form-row">
+                <label for="task-title-input">Название задачи *</label>
+                <input type="text" id="task-title-input" placeholder="Например: подготовить конспект лекции">
+            </div>
+
+            <div class="form-row">
+                <label for="task-desc-input">Описание</label>
+                <textarea id="task-desc-input" placeholder="Кратко опишите, что нужно сделать"></textarea>
+            </div>
+
+            <div class="inline-row">
+                <div class="form-row">
+                    <label for="task-date-input">Дата *</label>
+                    <input type="date" id="task-date-input">
+                </div>
+                <div class="form-row">
+                    <label for="task-time-input">Время (дедлайн)</label>
+                    <input type="time" id="task-time-input">
+                </div>
+            </div>
+
+            <div class="inline-row">
+                <div class="form-row">
+                    <label for="task-category-input">Категория *</label>
+                    <select id="task-category-input">
+                        <option value="">Выберите категорию</option>
+                        <option value="study">Учеба</option>
+                        <option value="work">Работа</option>
+                        <option value="life">Личная жизнь</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label for="task-priority-input">Приоритет *</label>
+                    <select id="task-priority-input">
+                        <option value="">Выберите приоритет</option>
+                        <option value="very-high">Очень важно</option>
+                        <option value="high">Важно</option>
+                        <option value="medium">Средне</option>
+                        <option value="low">Не особо важно</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <label for="task-status-input">Статус</label>
+                <select id="task-status-input">
+                    <option value="todo">В процессе</option>
+                    <option value="done">Выполнено</option>
+                </select>
+            </div>
+
+            <div id="task-form-error" class="error-text"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" id="cancel-task-btn">Отмена</button>
+            <button class="btn primary" id="save-task-btn">Сохранить</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const STORAGE_KEY = "todo_calendar_users_v1";
+
+    let users = {};
+    let currentUser = null;
+
+    let selectedDate = new Date();
+    let editingTaskId = null;
+    let notifTimers = [];
+
+    const notifDelaysByPriority = {
+        "very-high": [
+            3 * 24 * 60 * 60 * 1000,
+            24 * 60 * 60 * 1000,
+            6 * 60 * 60 * 1000,
+            60 * 60 * 1000
+        ],
+        "high": [
+            24 * 60 * 60 * 1000,
+            3 * 60 * 60 * 1000
+        ],
+        "medium": [
+            6 * 60 * 60 * 1000
+        ],
+        "low": [
+            60 * 60 * 1000
+        ]
+    };
+
+    function loadUsers() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                users = JSON.parse(raw);
+            } else {
+                users = {};
+            }
+        } catch (e) {
+            console.error("Ошибка загрузки пользователей", e);
+            users = {};
+        }
+    }
+
+    function saveUsers() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+    }
+
+    function getTodayISO() {
+        const d = new Date();
+        return d.toISOString().slice(0, 10);
+    }
+
+    function fmtDateRU(date) {
+        return date.toLocaleDateString("ru-RU", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric"
+        });
+    }
+
+    function fmtTimeHM(date) {
+        return date.toLocaleTimeString("ru-RU", {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
+
+    function getUserTasks() {
+        if (!currentUser) return [];
+        return users[currentUser].tasks || [];
+    }
+
+    function setUserTasks(tasks) {
+        if (!currentUser) return;
+        users[currentUser].tasks = tasks;
+        saveUsers();
+        scheduleAllNotifications();
+        renderAll();
+    }
+
+    function computeStats(tasks) {
+        const total = tasks.length;
+        let done = 0;
+        let progress = 0;
+        const daysSet = new Set();
+        tasks.forEach(t => {
+            if (t.status === "done") done++;
+            else progress++;
+            daysSet.add(t.date);
+        });
+        return {
+            total,
+            done,
+            progress,
+            daysCount: daysSet.size
+        };
+    }
+
+    const authScreen = document.getElementById("auth-screen");
+    const appRoot = document.getElementById("app-root");
+    const authUsername = document.getElementById("auth-username");
+    const authPassword = document.getElementById("auth-password");
+    const authError = document.getElementById("auth-error");
+    const authSubmit = document.getElementById("auth-submit");
+    const switchAuthModeBtn = document.getElementById("switch-auth-mode");
+    const authModeText = document.getElementById("auth-mode-text");
+
+    let isRegisterMode = false;
+
+    switchAuthModeBtn.addEventListener("click", () => {
+        isRegisterMode = !isRegisterMode;
+        if (isRegisterMode) {
+            switchAuthModeBtn.textContent = "У меня уже есть аккаунт";
+            authSubmit.textContent = "Создать аккаунт";
+            authModeText.textContent = "Создайте новый аккаунт. Все задачи будут сохранены в localStorage этого браузера.";
+        } else {
+            switchAuthModeBtn.textContent = "Регистрация";
+            authSubmit.textContent = "Войти";
+            authModeText.textContent = "Войдите в свой аккаунт или создайте новый, чтобы сохранить задачи.";
+        }
+        authError.textContent = "";
+    });
+
+    authSubmit.addEventListener("click", () => {
+        const username = authUsername.value.trim();
+        const password = authPassword.value.trim();
+        authError.textContent = "";
+
+        if (!username || !password) {
+            authError.textContent = "Введите имя пользователя и пароль.";
+            return;
+        }
+        if (password.length < 4) {
+            authError.textContent = "Пароль должен быть не менее 4 символов.";
+            return;
+        }
+
+        loadUsers();
+
+        if (isRegisterMode) {
+            if (users[username]) {
+                authError.textContent = "Такой пользователь уже существует.";
+                return;
+            }
+            users[username] = {
+                password,
+                tasks: []
+            };
+            saveUsers();
+            currentUser = username;
+            afterLogin();
+        } else {
+            if (!users[username] || users[username].password !== password) {
+                authError.textContent = "Неверное имя пользователя или пароль.";
+                return;
+            }
+            currentUser = username;
+            afterLogin();
+        }
+    });
+
+    function afterLogin() {
+        authScreen.classList.add("hidden");
+        appRoot.style.opacity = "1";
+        appRoot.style.pointerEvents = "auto";
+        document.getElementById("user-label").textContent = currentUser;
+        selectedDate = new Date();
+        renderAll();
+        scheduleAllNotifications();
+    }
+
+    document.getElementById("logout-btn").addEventListener("click", () => {
+        currentUser = null;
+        cancelAllTimers();
+        appRoot.style.opacity = "0";
+        appRoot.style.pointerEvents = "none";
+        authScreen.classList.remove("hidden");
+        authUsername.value = "";
+        authPassword.value = "";
+        authError.textContent = "";
+    });
+
+    const monthLabel = document.getElementById("month-label");
+    const monthSub = document.getElementById("month-sub");
+    const weekdaysContainer = document.getElementById("calendar-weekdays");
+    const daysContainer = document.getElementById("calendar-days");
+    const tasksDateLabel = document.getElementById("tasks-date-label");
+
+    const prevMonthBtn = document.getElementById("prev-month");
+    const nextMonthBtn = document.getElementById("next-month");
+    const todayBtn = document.getElementById("today-btn");
+
+    const addTaskBtn = document.getElementById("add-task-btn");
+
+    const tasksListEl = document.getElementById("tasks-list");
+    const filterCategorySel = document.getElementById("filter-category");
+    const filterPrioritySel = document.getElementById("filter-priority");
+    const sortTasksSel = document.getElementById("sort-tasks");
+    const filtersPanel = document.getElementById("filters-panel");
+    const openFiltersBtn = document.getElementById("open-filters-btn");
+
+    const statTotal = document.getElementById("stat-total");
+    const statDone = document.getElementById("stat-done");
+    const statProgress = document.getElementById("stat-progress");
+    const statDays = document.getElementById("stat-days");
+
+    const notifStatusText = document.getElementById("notif-status-text");
+    const askNotifPermissionBtn = document.getElementById("ask-notif-permission");
+    const notifListEl = document.getElementById("notif-list");
+
+    const taskModalBackdrop = document.getElementById("task-modal-backdrop");
+    const closeTaskModalBtn = document.getElementById("close-task-modal");
+    const cancelTaskBtn = document.getElementById("cancel-task-btn");
+    const saveTaskBtn = document.getElementById("save-task-btn");
+    const taskModalTitle = document.getElementById("task-modal-title");
+    const taskModalDate = document.getElementById("task-modal-date");
+
+    const taskTitleInput = document.getElementById("task-title-input");
+    const taskDescInput = document.getElementById("task-desc-input");
+    const taskDateInput = document.getElementById("task-date-input");
+    const taskTimeInput = document.getElementById("task-time-input");
+    const taskCategoryInput = document.getElementById("task-category-input");
+    const taskPriorityInput = document.getElementById("task-priority-input");
+    const taskStatusInput = document.getElementById("task-status-input");
+    const taskFormError = document.getElementById("task-form-error");
+
+    function initWeekdays() {
+        const labels = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+        weekdaysContainer.innerHTML = "";
+        labels.forEach(l => {
+            const div = document.createElement("div");
+            div.className = "weekday";
+            div.textContent = l;
+            weekdaysContainer.appendChild(div);
+        });
+    }
+
+    function renderCalendar() {
+        const year = selectedDate.getFullYear();
+        const month = selectedDate.getMonth();
+
+        const monthName = selectedDate.toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
+        monthLabel.textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+        monthSub.textContent = "Планирование задач по дням";
+
+        const firstDayOfMonth = new Date(year, month, 1);
+        const firstWeekday = (firstDayOfMonth.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const trailingDaysPrev = firstWeekday;
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+        const cells = [];
+        for (let i = trailingDaysPrev - 1; i >= 0; i--) {
+            const day = daysInPrevMonth - i;
+            cells.push({
+                date: new Date(year, month - 1, day),
+                inCurrentMonth: false
+            });
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            cells.push({
+                date: new Date(year, month, d),
+                inCurrentMonth: true
+            });
+        }
+        while (cells.length % 7 !== 0) {
+            const d = cells.length - trailingDaysPrev - daysInMonth + 1;
+            cells.push({
+                date: new Date(year, month + 1, d),
+                inCurrentMonth: false
+            });
+        }
+
+        const allTasks = getUserTasks();
+        const tasksByDay = {};
+        allTasks.forEach(t => {
+            if (!tasksByDay[t.date]) tasksByDay[t.date] = [];
+            tasksByDay[t.date].push(t);
+        });
+
+        daysContainer.innerHTML = "";
+
+        const todayISO = getTodayISO();
+
+        cells.forEach(cell => {
+            const iso = cell.date.toISOString().slice(0,10);
+            const div = document.createElement("div");
+            div.className = "day";
+            if (!cell.inCurrentMonth) {
+                div.classList.add("day-other-month");
+            }
+            if (iso === todayISO) {
+                div.classList.add("day-today");
+            }
+            if (iso === selectedDate.toISOString().slice(0,10)) {
+                div.classList.add("day-selected");
+            }
+
+            const topRow = document.createElement("div");
+            topRow.style.display = "flex";
+            topRow.style.justifyContent = "space-between";
+            topRow.style.alignItems = "center";
+
+            const numSpan = document.createElement("span");
+            numSpan.className = "day-number";
+            numSpan.textContent = cell.date.getDate();
+            topRow.appendChild(numSpan);
+
+            const tasks = tasksByDay[iso] || [];
+            if (tasks.length > 0) {
+                const dots = document.createElement("div");
+                dots.className = "task-dots";
+
+                const catSeen = new Set();
+                tasks.slice(0,4).forEach(t => {
+                    if (!t.category) return;
+                    if (catSeen.has(t.category)) return;
+                    catSeen.add(t.category);
+                    const dot = document.createElement("div");
+                    dot.className = "task-dot " + (t.category === "study" ? "study" : t.category === "work" ? "work" : "life");
+                    dots.appendChild(dot);
+                });
+                if (tasks.length > catSeen.size) {
+                    const moreDot = document.createElement("div");
+                    moreDot.className = "task-dot more";
+                    dots.appendChild(moreDot);
+                }
+                topRow.appendChild(dots);
+            }
+
+            div.appendChild(topRow);
+            div.addEventListener("click", () => {
+                selectedDate = new Date(cell.date);
+                renderCalendar();
+                renderTasks();
+            });
+
+            daysContainer.appendChild(div);
+        });
+    }
+
+    function categoryToLabel(cat) {
+        switch(cat) {
+            case "study": return "Учеба";
+            case "work": return "Работа";
+            case "life": return "Личная жизнь";
+            default: return "Другое";
+        }
+    }
+
+    function priorityToLabel(prio) {
+        switch(prio) {
+            case "very-high": return "Очень важно";
+            case "high": return "Важно";
+            case "medium": return "Средне";
+            case "low": return "Не особо важно";
+            default: return "Не указано";
+        }
+    }
+
+    function priorityToOrder(prio) {
+        switch(prio) {
+            case "very-high": return 1;
+            case "high": return 2;
+            case "medium": return 3;
+            case "low": return 4;
+            default: return 5;
+        }
+    }
+
+    function statusToLabel(st) {
+        return st === "done" ? "Выполнено" : "В процессе";
+    }
+
+    function renderTasks() {
+        const allTasks = getUserTasks();
+        const dayISO = selectedDate.toISOString().slice(0,10);
+        let dayTasks = allTasks.filter(t => t.date === dayISO);
+
+        tasksDateLabel.textContent = fmtDateRU(selectedDate);
+
+        const catFilter = filterCategorySel.value;
+        const prioFilter = filterPrioritySel.value;
+
+        if (catFilter !== "all") {
+            dayTasks = dayTasks.filter(t => t.category === catFilter);
+        }
+        if (prioFilter !== "all") {
+            dayTasks = dayTasks.filter(t => t.priority === prioFilter);
+        }
+
+        const sortBy = sortTasksSel.value;
+        dayTasks.sort((a,b) => {
+            if (sortBy === "time") {
+                const at = a.time || "23:59";
+                const bt = b.time || "23:59";
+                return at.localeCompare(bt);
+            }
+            if (sortBy === "priority") {
+                return priorityToOrder(a.priority) - priorityToOrder(b.priority);
+            }
+            if (sortBy === "status") {
+                if (a.status === b.status) return 0;
+                if (a.status === "todo") return -1;
+                return 1;
+            }
+            return 0;
+        });
+
+        tasksListEl.innerHTML = "";
+        if (dayTasks.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "card-sub";
+            empty.textContent = "На этот день пока нет задач. Добавьте первую!";
+            tasksListEl.appendChild(empty);
+            return;
+        }
+
+        dayTasks.forEach(task => {
+            const item = document.createElement("div");
+            item.className = "task-item";
+
+            const left = document.createElement("div");
+            left.className = "task-left";
+
+            const catPill = document.createElement("div");
+            catPill.className = "task-cat-pill " + (task.category === "study" ? "cat-study" : task.category === "work" ? "cat-work" : "cat-life");
+            catPill.textContent = categoryToLabel(task.category);
+            left.appendChild(catPill);
+
+            const prioDot = document.createElement("div");
+            prioDot.className = "prio-dot " +
+                (task.priority === "very-high" ? "prio-very-high" :
+                 task.priority === "high" ? "prio-high" :
+                 task.priority === "medium" ? "prio-medium" : "prio-low");
+            left.appendChild(prioDot);
+
+            const main = document.createElement("div");
+            main.className = "task-main";
+
+            const titleRow = document.createElement("div");
+            titleRow.className = "task-title-row";
+
+            const title = document.createElement("div");
+            title.className = "task-title";
+            title.textContent = task.title;
+            if (task.status === "done") {
+                title.style.textDecoration = "line-through";
+                title.style.color = "#9ca3af";
+            }
+            titleRow.appendChild(title);
+
+            const time = document.createElement("div");
+            time.className = "task-time";
+            if (task.time) {
+                time.textContent = "Дедлайн: " + task.time;
+            } else {
+                time.textContent = "Без времени";
+            }
+            titleRow.appendChild(time);
+            main.appendChild(titleRow);
+
+            if (task.description) {
+                const desc = document.createElement("div");
+                desc.className = "task-time";
+                desc.textContent = task.description;
+                main.appendChild(desc);
+            }
+
+            const metaRow = document.createElement("div");
+            metaRow.className = "task-meta-row";
+
+            const prioLabel = document.createElement("div");
+            prioLabel.className = "task-prio-label";
+            prioLabel.textContent = priorityToLabel(task.priority);
+            metaRow.appendChild(prioLabel);
+
+            const actions = document.createElement("div");
+            actions.className = "task-actions";
+
+            const statusTag = document.createElement("div");
+            statusTag.className = "tag-pill " + (task.status === "done" ? "tag-done" : "tag-progress");
+            statusTag.textContent = statusToLabel(task.status);
+            actions.appendChild(statusTag);
+
+            const editBtn = document.createElement("button");
+            editBtn.className = "icon-btn small";
+            editBtn.textContent = "✎";
+            editBtn.title = "Редактировать";
+            editBtn.addEventListener("click", () => openTaskModal(task.id));
+            actions.appendChild(editBtn);
+
+            const statusBtn = document.createElement("button");
+            statusBtn.className = "icon-btn small";
+            statusBtn.textContent = task.status === "done" ? "↺" : "✓";
+            statusBtn.title = task.status === "done" ? "Вернуть в работу" : "Отметить выполненной";
+            statusBtn.addEventListener("click", () => {
+                toggleTaskStatus(task.id);
+            });
+            actions.appendChild(statusBtn);
+
+            const delBtn = document.createElement("button");
+            delBtn.className = "icon-btn small";
+            delBtn.textContent = "🗑";
+            delBtn.title = "Удалить";
+            delBtn.addEventListener("click", () => {
+                if (confirm("Удалить задачу?")) {
+                    deleteTask(task.id);
+                }
+            });
+            actions.appendChild(delBtn);
+
+            metaRow.appendChild(actions);
+            main.appendChild(metaRow);
+
+            item.appendChild(left);
+            item.appendChild(main);
+            tasksListEl.appendChild(item);
+        });
+    }
+
+    function renderStats() {
+        const tasks = getUserTasks();
+        const stats = computeStats(tasks);
+        statTotal.textContent = stats.total;
+        statDone.textContent = stats.done;
+        statProgress.textContent = stats.progress;
+        statDays.textContent = stats.daysCount;
+    }
+
+    function renderNotificationsList() {
+        notifListEl.innerHTML = "";
+        if (notifTimers.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "notif-item";
+            empty.textContent = "Запланированных локальных напоминаний пока нет.";
+            notifListEl.appendChild(empty);
+            return;
+        }
+        const sorted = [...notifTimers].sort((a,b) => a.fireTime - b.fireTime).slice(0, 10);
+        const now = Date.now();
+        sorted.forEach(timer => {
+            const item = document.createElement("div");
+            item.className = "notif-item";
+            const timeLeft = timer.fireTime - now;
+            const minutesLeft = Math.round(timeLeft / 60000);
+            const task = getUserTasks().find(t => t.id === timer.taskId);
+            if (!task) return;
+
+            if (task.priority === "very-high" || task.priority === "high") {
+                item.classList.add("urgent");
+            }
+
+            const dateTime = new Date(timer.fireTime);
+            item.textContent = "[" + fmtDateRU(dateTime) + " " + fmtTimeHM(dateTime) + "] " +
+                "\"" + task.title + "\" (" + priorityToLabel(task.priority) + ")";
+            notifListEl.appendChild(item);
+        });
+    }
+
+    function renderAll() {
+        renderCalendar();
+        renderTasks();
+        renderStats();
+        renderNotificationsList();
+    }
+
+    prevMonthBtn.addEventListener("click", () => {
+        selectedDate.setMonth(selectedDate.getMonth() - 1);
+        renderAll();
+    });
+    nextMonthBtn.addEventListener("click", () => {
+        selectedDate.setMonth(selectedDate.getMonth() + 1);
+        renderAll();
+    });
+    todayBtn.addEventListener("click", () => {
+        selectedDate = new Date();
+        renderAll();
+    });
+
+    addTaskBtn.addEventListener("click", () => openTaskModal(null));
+
+    filterCategorySel.addEventListener("change", renderTasks);
+    filterPrioritySel.addEventListener("change", renderTasks);
+    sortTasksSel.addEventListener("change", renderTasks);
+
+    openFiltersBtn.addEventListener("click", () => {
+        if (filtersPanel.style.display === "none" || filtersPanel.style.display === "") {
+            filtersPanel.style.display = "flex";
+        } else {
+            filtersPanel.style.display = "none";
+        }
+    });
+
+    function openTaskModal(taskId) {
+        editingTaskId = taskId;
+        taskFormError.textContent = "";
+        const dayISO = selectedDate.toISOString().slice(0,10);
+        taskDateInput.value = dayISO;
+        taskModalDate.textContent = fmtDateRU(selectedDate);
+
+        if (taskId) {
+            const tasks = getUserTasks();
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            taskModalTitle.textContent = "Редактировать задачу";
+            taskTitleInput.value = task.title;
+            taskDescInput.value = task.description || "";
+            taskDateInput.value = task.date;
+            taskTimeInput.value = task.time || "";
+            taskCategoryInput.value = task.category || "";
+            taskPriorityInput.value = task.priority || "";
+            taskStatusInput.value = task.status || "todo";
+        } else {
+            taskModalTitle.textContent = "Новая задача";
+            taskTitleInput.value = "";
+            taskDescInput.value = "";
+            taskTimeInput.value = "";
+            taskCategoryInput.value = "";
+            taskPriorityInput.value = "";
+            taskStatusInput.value = "todo";
+        }
+        taskModalBackdrop.classList.add("active");
+    }
+
+    function closeTaskModal() {
+        taskModalBackdrop.classList.remove("active");
+    }
+
+    closeTaskModalBtn.addEventListener("click", closeTaskModal);
+    cancelTaskBtn.addEventListener("click", closeTaskModal);
+    taskModalBackdrop.addEventListener("click", (e) => {
+        if (e.target === taskModalBackdrop) closeTaskModal();
+    });
+
+    saveTaskBtn.addEventListener("click", () => {
+        const title = taskTitleInput.value.trim();
+        const desc = taskDescInput.value.trim();
+        const date = taskDateInput.value;
+        const time = taskTimeInput.value;
+        const category = taskCategoryInput.value;
+        const priority = taskPriorityInput.value;
+        const status = taskStatusInput.value;
+
+        taskFormError.textContent = "";
+
+        if (!title || !date || !category || !priority) {
+            taskFormError.textContent = "Заполните все обязательные поля (*).";
+            return;
+        }
+
+        const tasks = getUserTasks();
+
+        if (editingTaskId) {
+            const idx = tasks.findIndex(t => t.id === editingTaskId);
+            if (idx !== -1) {
+                tasks[idx] = {
+                    ...tasks[idx],
+                    title,
+                    description: desc,
+                    date,
+                    time,
+                    category,
+                    priority,
+                    status
+                };
+            }
+            setUserTasks(tasks);
+        } else {
+            const id = "task_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+            tasks.push({
+                id,
+                title,
+                description: desc,
+                date,
+                time,
+                category,
+                priority,
+                status
+            });
+            setUserTasks(tasks);
+        }
+
+        closeTaskModal();
+    });
+
+    function toggleTaskStatus(taskId) {
+        const tasks = getUserTasks();
+        const idx = tasks.findIndex(t => t.id === taskId);
+        if (idx === -1) return;
+        tasks[idx].status = tasks[idx].status === "done" ? "todo" : "done";
+        setUserTasks(tasks);
+    }
+
+    function deleteTask(taskId) {
+        let tasks = getUserTasks();
+        tasks = tasks.filter(t => t.id !== taskId);
+        setUserTasks(tasks);
+    }
+
+    function haveNotificationSupport() {
+        return "Notification" in window;
+    }
+
+    function updateNotificationStatusText() {
+        if (!haveNotificationSupport()) {
+            notifStatusText.textContent = "Notification API недоступен";
+            return;
+        }
+        if (Notification.permission === "granted") {
+            notifStatusText.textContent = "разрешены";
+        } else if (Notification.permission === "denied") {
+            notifStatusText.textContent = "запрещены";
+        } else {
+            notifStatusText.textContent = "не запрошены";
+        }
+    }
+
+    askNotifPermissionBtn.addEventListener("click", () => {
+        if (!haveNotificationSupport()) {
+            alert("Ваш браузер не поддерживает Notification API. Будут использоваться только внутренние уведомления.");
+            return;
+        }
+        Notification.requestPermission().then(() => {
+            updateNotificationStatusText();
+        });
+    });
+
+    function cancelAllTimers() {
+        notifTimers.forEach(t => clearTimeout(t.timerId));
+        notifTimers = [];
+    }
+
+    function scheduleAllNotifications() {
+        cancelAllTimers();
+        const tasks = getUserTasks();
+        const now = Date.now();
+
+        tasks.forEach(task => {
+            if (!task.priority || !task.date) return;
+            if (task.status === "done") return;
+            const dateTimeStr = task.date + "T" + (task.time || "23:59") + ":00";
+            const fireBase = new Date(dateTimeStr).getTime();
+            if (isNaN(fireBase)) return;
+
+            const delays = notifDelaysByPriority[task.priority] || [];
+            delays.forEach(delay => {
+                const fireTime = fireBase - delay;
+                if (fireTime <= now) return;
+
+                const timerId = setTimeout(() => {
+                    showTaskNotification(task, fireTime);
+                }, fireTime - now);
+
+                notifTimers.push({
+                    taskId: task.id,
+                    fireTime,
+                    timerId
+                });
+            });
+        });
+        renderNotificationsList();
+        updateNotificationStatusText();
+    }
+
+    function showTaskNotification(task, fireTime) {
+        const dt = new Date(fireTime);
+        const title = "Напоминание по задаче: " + task.title;
+        const body = "Категория: " + categoryToLabel(task.category) +
+            "\nПриоритет: " + priorityToLabel(task.priority) +
+            "\nДедлайн: " + task.date + (task.time ? " " + task.time : "");
+
+        const msg = "[" + fmtDateRU(dt) + " " + fmtTimeHM(dt) + "] " + title;
+        const item = document.createElement("div");
+        item.className = "notif-item urgent";
+        item.textContent = msg + " (внутреннее уведомление)";
+        notifListEl.prepend(item);
+
+        if (haveNotificationSupport() && Notification.permission === "granted") {
+            try {
+                new Notification(title, {
+                    body,
+                    tag: "todo-calendar-" + task.id,
+                    icon: ""
+                });
+            } catch (e) {
+                console.warn("Не удалось показать системное уведомление", e);
+            }
+        }
+
+        notifTimers = notifTimers.filter(t => !(t.taskId === task.id && t.fireTime === fireTime));
+        renderNotificationsList();
+    }
+
+    window.addEventListener("load", () => {
+        loadUsers();
+        initWeekdays();
+        updateNotificationStatusText();
+        taskModalBackdrop.classList.remove("active");
+    });
+})();
+</script>
+
+</body>
+</html>
